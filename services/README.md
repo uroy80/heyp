@@ -5,7 +5,7 @@ listed with `available: false` and a reason; nothing else changes.
 
 | image | what | talks to | interface |
 |---|---|---|---|
-| `heyp-renderer` | Playwright 1.63.0 + chromium-headless-shell (sandbox on, seccomp profile): URL or HTML → PNG / JPEG | egress only (`render-sbx`) | Unix socket `/run/renderer/r.sock` on a shared volume — `POST /v1/render`, `GET /healthz` |
+| `heyp-renderer` | Playwright 1.65.3 + chromium-headless-shell (sandbox on, seccomp profile): URL or HTML → PNG / JPEG | egress only (`render-sbx`) | Unix socket `/run/renderer/r.sock` on a shared volume — `POST /v1/render`, `GET /healthz` |
 | `heyp-egress` | stdlib-only policy proxy: resolve once, check every IP, connect to the vetted IP | renderer + internet | :3128 deny, :3129 control (`GET /healthz`; slots need `X-Egress-Secret`), :3130+ one port per render slot |
 
 App side: `app/clients/renderer.py` (`HEYP_RENDERER_SOCKET`) and the tool in `app/tools/render.py`.
