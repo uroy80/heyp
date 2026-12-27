@@ -15,7 +15,7 @@ COPY scripts/fetch_models.py /tmp/fetch_models.py
 RUN HEYP_MODELS_MIRROR="$HEYP_MODELS_MIRROR" python /tmp/fetch_models.py /models
 
 # --- base: runtime deps from the fully pinned, hash-checked lock -------------------------------------
-FROM pybase AS base
+FROM pybase AS deps
 # ORT_DISABLE_TELEMETRY: no onnxruntime telemetry (privacy); it would also try to write a device id.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -37,6 +37,21 @@ RUN pip install --require-hashes --no-deps -r requirements.lock \
  && pip check \
  && find "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/numpy" \
       -depth -type d -name tests -exec rm -rf {} +
+
+# OpenCV without FFmpeg: the wheel bundles FFmpeg for video files, which this app never opens, and it cannot be updated
+# apart from OpenCV. Inert stand-ins with the same names replace it (see the script).
+FROM deps AS cvstub
+COPY scripts/stub_ffmpeg.sh /tmp/stub_ffmpeg.sh
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+ && sh /tmp/stub_ffmpeg.sh /usr/local/lib/python3.12/site-packages /stubs
+
+FROM deps AS base
+COPY --from=cvstub /stubs/ /usr/local/lib/python3.12/site-packages/opencv_python_headless.libs/
+ENV OPENCV_VIDEOIO_PRIORITY_FFMPEG=0
+RUN python -c "import cv2, pathlib; \
+libs = [p for p in pathlib.Path(cv2.__file__).parents[1].glob('opencv_python_headless.libs/lib*') \
+        if p.name[3:].startswith(('av', 'sw', 'vpx')) and 'avif' not in p.name]; \
+assert len(libs) == 6 and all(p.stat().st_size < 100_000 for p in libs), libs; print('OpenCV', cv2.__version__, 'without FFmpeg')"
 COPY --from=models /models /opt/heyp/models
 # Fail the build if the locked onnxruntime / OpenCV cannot load the pinned models.
 RUN python -c "import cv2, onnxruntime as ort; m = '/opt/heyp/models/'; \

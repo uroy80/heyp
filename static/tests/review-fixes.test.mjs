@@ -127,8 +127,10 @@ test('COPY-HEYP: copy in both modes is built from /api/config and makes no unver
 // ── COPY-PASS: how long files are kept is told on /privacy only, never in the app's UI ─────────────────────
 
 const RETENTION = /auto-delete|deleted (after|automatically|\d)|files are deleted|after (you )?last use|kept for|\b\d+ (minutes?|hours?)\b|no longer on the server|may remain in our server logs/i;
+/** HTML without its comments (split, not a regex: nothing can be left half-removed). */
+const noHtmlComments = (html) => html.split('<!--').map((part, i) => (i ? part.slice((part + '-->').indexOf('-->') + 3) : part)).join('');
 /** A source file with its comments removed: only what can reach the page is checked. */
-const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+const code = (src) => noHtmlComments(src.replace(/\/\*[\s\S]*?\*\//g, '')).replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 
 test('COPY-PASS: the page copy never states how long files are kept, whatever the configured TTLs', () => {
   for (const cfg of [null, { mode: 'local', ttl_minutes: 60 }, { mode: 'hosted', ttl_minutes: 60, hard_ttl_minutes: 240 }]) {
@@ -158,7 +160,7 @@ test('UIH-05: no edition labels or "Local only" pill ship in the page or the sty
   const css = read('../styles.css');
   assert.ok(!/--edition|Late edition|Web edition|Local edition/.test(css), 'edition labels in styles.css');
   const html = read('../index.html');
-  assert.ok(!BANNED.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'index.html copy');
+  assert.ok(!BANNED.test(noHtmlComments(html)), 'index.html copy');
 });
 
 test('COPY-PASS: panels carry a title and at most one short line; explanations sit behind an "i" button', () => {
