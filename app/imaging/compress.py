@@ -639,7 +639,7 @@ GIF_LOSSY = {"low": 0, "recommended": 40, "extreme": 120}       # gifsicle --los
 # pngquant --quality=min-max: a floor it can't reach exits 99 (we then optimise losslessly). Photos rarely
 # reach a high floor with 256 colours, so only "low" insists on one.
 PNG_QUALITY = {"low": (50, 95), "recommended": (0, 85), "extreme": (0, 65)}
-_DOCTYPE_RE = re.compile(r"<!DOCTYPE[^\[>]*(\[.*?\])?\s*>\s*", re.DOTALL | re.IGNORECASE)
+_DOCTYPE_RE = re.compile(r"<!DOCTYPE[^\[<>]*+(\[.*?\])?\s*>\s*", re.DOTALL | re.IGNORECASE)
 
 
 class ToolUnavailable(RuntimeError):
@@ -784,7 +784,10 @@ def svg(data: bytes, level: str = "recommended") -> bytes:
         raise
     except Exception as exc:
         raise ValueError("Could not optimise this SVG") from exc
-    return _DOCTYPE_RE.sub("", out, count=1).encode("utf-8")
+    start = out.upper().find("<!DOCTYPE", 0, 65536)  # scour writes it before the root element
+    if start >= 0 and (doctype := _DOCTYPE_RE.match(out, start)):
+        out = out[:start] + out[doctype.end():]
+    return out.encode("utf-8")
 
 
 @dataclass

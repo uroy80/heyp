@@ -9,6 +9,7 @@
 !LICENSE
 !scripts/fetch_models.py
 !requirements.lock
+!scripts/stub_ffmpeg.sh
 !requirements-dev.lock
 
 # ...and never junk from inside those: dotfiles (.DS_Store, ._AppleDouble, .env, editor swap files),
