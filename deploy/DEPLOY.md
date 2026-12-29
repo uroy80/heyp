@@ -52,11 +52,11 @@ visitor ─HTTPS─► Cloudflare ─HTTPS, Full (strict), Origin cert─► Apa
    |---|---|
    | `DEPLOY_SSH_KEY` | the private CI key (§3), whole file |
    | `DEPLOY_KNOWN_HOSTS` | the lines `bootstrap-vps.sh` prints (check the fingerprint first) |
+   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview); a secret, because the logs of a public repository are public |
    | `PROD_ENV` (optional) | extra `HEYP_*` lines sent with each deploy, e.g. `HEYP_MAX_UPLOAD_MB=80`. Network and identity keys (`HEYP_TAG`, `HEYP_REGISTRY`, `HEYP_BIND`, `HEYP_PORT`, `HEYP_TRUSTED_PROXIES`, `HEYP_EGRESS_DENY_CIDRS`, subnets) are refused: they stay in `/etc/heyp/heyp.env`. |
 
    | Environment variables | |
    |---|---|
-   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview) |
    | `DEPLOY_PORT`, `DEPLOY_USER` | only if not `22` / `deploy` |
    | `HEYP_URL` | `https://heyp.edgr.in` — checked after each deploy: `/api/health`, `/`, `/privacy` (and no cookie or `/cdn-cgi/` script on `/`, `/privacy`, `/terms`) |
 
