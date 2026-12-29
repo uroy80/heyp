@@ -26,9 +26,9 @@ visitor ─HTTPS─► Cloudflare ─HTTPS, Full (strict), Origin cert─► Apa
 
 | | |
 |---|---|
-| Machine | Hostinger VPS 147.93.18.165 — AlmaLinux 10.1, x86_64, 4 vCPU / 15 GB, Docker 29.5 with Compose v5 (heyp needs Docker Engine ≥ 28 for isolated bridge gateways and Compose ≥ 2.24; `bootstrap-vps.sh` checks both). |
+| Machine | Hostinger VPS (its address is not in this repository: Cloudflare keeps it private) — AlmaLinux 10, x86_64, 4 vCPU / 15 GB, Docker 29.5 with Compose v5 (heyp needs Docker Engine ≥ 28 for isolated bridge gateways and Compose ≥ 2.24; `bootstrap-vps.sh` checks both). |
 | Web server | **Apache httpd 2.4** on 80/443 for every site, with a Cloudflare Origin certificate for `*.edgr.in`: `/etc/ssl/edgr/origin.pem` + `origin.key` (and Cloudflare's origin CA, `cloudflare-origin-ca.pem`). |
-| Ports already taken | 3000, 4416, 8100 (other sites), **8181 (heypdf)**. heyp's app listens on **127.0.0.1:8180**. |
+| Ports already taken | **8181 (heypdf)** and the other sites' (list them with `sudo ss -tlnp`). heyp's app listens on **127.0.0.1:8180**. |
 | Memory / CPU | heyp's ceilings (not reservations): app 4 GB (its `/tmp` with the uploads is RAM and counts here), renderer 1 GB, egress 128 MB ≈ 5.1 GB; idle ≈ 0.8 GB. CPU caps: app 2, renderer 1, egress 0.25 — no container can take the whole machine from heypdf and the other sites. |
 | Swap | **Off** (or encrypted). Uploads live only in RAM (tmpfs) and `/privacy` says so; swap could write them to disk. Check with `swapon --show`. |
 | Disk | ~5 GB for images (three images × the last few releases); `heyp-deploy` keeps 5 releases and prunes older images. |
@@ -56,7 +56,7 @@ visitor ─HTTPS─► Cloudflare ─HTTPS, Full (strict), Origin cert─► Apa
 
    | Environment variables | |
    |---|---|
-   | `DEPLOY_HOST` | `147.93.18.165` |
+   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview) |
    | `DEPLOY_PORT`, `DEPLOY_USER` | only if not `22` / `deploy` |
    | `HEYP_URL` | `https://heyp.edgr.in` — checked after each deploy: `/api/health`, `/`, `/privacy` (and no cookie or `/cdn-cgi/` script on `/`, `/privacy`, `/terms`) |
 
@@ -116,9 +116,9 @@ other's program. Delete the local `heyp_ci` after storing it.
    `--egress-guard` afterwards, so the guard matches).
 5. **Firewall** — hPanel → VPS → Security → **Firewall** (filters before traffic reaches the VPS; once a rule set is
    active everything else is dropped, so include what the other sites need): accept TCP 22 (or your SSH port), TCP
-   80, TCP 443. GitHub-hosted runners have no fixed addresses, so SSH stays open; key-only login plus the forced
-   command is the protection. Ports Docker publishes bypass host firewalls, which is why heyp publishes the app on
-   127.0.0.1 only.
+   80, TCP 443. GitHub-hosted runners have no fixed addresses, so SSH stays open: turn password login off
+   (`PasswordAuthentication no`); key-only login plus the forced command is the protection. Ports Docker
+   publishes bypass host firewalls, which is why heyp publishes the app on 127.0.0.1 only.
 6. **Trusted proxy.** The app takes the client address (for rate limits) from `X-Forwarded-For` only when the request
    comes from `HEYP_TRUSTED_PROXIES` — never `*`. The default (the `edge` network, `172.31.251.0/24`) is right:
    Apache's connections to the published loopback port arrive from that network's gateway. Cloudflare's addresses
@@ -173,7 +173,7 @@ a setting would otherwise change the other sites of the zone):
 
 | Setting | Value | Why |
 |---|---|---|
-| DNS | `A heyp` → 147.93.18.165 (`AAAA` only if Apache listens on IPv6), **Proxied** | heyp is reached only through Cloudflare. |
+| DNS | `A heyp` → the server's IPv4 address (`AAAA` only if Apache listens on IPv6), **Proxied** | heyp is reached only through Cloudflare. |
 | SSL/TLS → encryption mode | **Full (strict)** | "Encrypted again between Cloudflare and our server" (`/privacy`); *Flexible* would be plain HTTP to the origin. |
 | Edge Certificates → Always Use HTTPS | On | Port 80 only redirects anyway. HSTS: here **or** in Apache, not both. |
 | Scrape Shield → **Email Address Obfuscation** | **Off** | Otherwise `/privacy` and `/terms`, which print support@edgr.in, get a Cloudflare script under `/cdn-cgi/`. |

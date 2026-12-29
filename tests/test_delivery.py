@@ -6,6 +6,7 @@ YAML parser. The behaviour itself is exercised by scripts/smoke.sh, .github/scri
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -506,7 +507,7 @@ def test_deploy_docs_cover_the_operator_checklist():
 
 APACHE = ROOT / "deploy" / "apache"
 ENV_EXAMPLE = "deploy/heyp.env.example"
-TAKEN_PORTS = {22, 80, 443, 3000, 4416, 8100, 8181}  # other sites and heypdf on the production server
+TAKEN_PORTS = {22, 80, 443, 8181}  # the web server, SSH and heypdf on the production server
 
 
 def _env_values(name: str) -> dict[str, str]:
@@ -715,3 +716,24 @@ def test_deploy_workflow_checks_the_privacy_claims_on_the_public_site():
         assert path in step
     # A CDN setting is not the release's fault: only the health check triggers a rollback.
     assert "if: failure() && steps.health.outcome == 'failure'" in deploy
+
+
+def test_deploy_files_name_no_server_address():
+    # The repository is public, and Cloudflare is there to keep the server's address private. It belongs in GitHub's
+    # environment settings and in /etc on the server only.
+    cloudflare = {"cloudflare-ips.inc"}  # Cloudflare's own published ranges
+    well_known = {"1.1.1.1", "192.88.99.0"}  # public DNS resolver, 6to4 relay range
+    files = [p for p in (ROOT / "deploy").rglob("*") if p.is_file()] + sorted(ROOT.glob("*.md"))
+    for path in files:
+        if any(path.name.endswith(name) for name in cloudflare):
+            continue
+        for found in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", path.read_text("utf-8", "replace")):
+            assert found in well_known or not _is_public(found), f"{path.relative_to(ROOT)} contains a public IP address"
+
+
+def _is_public(text: str) -> bool:
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return address.is_global and not address.is_multicast
